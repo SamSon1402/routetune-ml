@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteTune · SOR parameter optimisation (ML)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000003;--surface:#08080b;--surface-2:#101015;--surface-3:#17171d;
+    --border:rgba(255,255,255,.08);--border-2:rgba(255,255,255,.14);
+    --text:#fafafa;--text-2:#8b8b93;--text-3:#56565e;
+    --pos:#46c08a;--neg:#e0594f;--warn:#d8a64a;--glow:rgba(80,90,180,.12);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(ellipse at 88% -10%,var(--glow) 0%,transparent 55%),radial-gradient(ellipse at -10% 110%,rgba(50,55,110,.09) 0%,transparent 50%);
+    background-attachment:fixed}
+  ::selection{background:rgba(255,255,255,.16)}
+  ::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#222228;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 28px}
+
+  header{border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;background:rgba(0,0,3,.72);backdrop-filter:blur(18px)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .mark{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-2);border-radius:8px}
+  .mark svg{width:16px;height:16px}
+  .brand b{font-weight:800;letter-spacing:-.02em;font-size:15px}
+  .brand span{display:block;font-size:10px;color:var(--text-3);letter-spacing:.16em;text-transform:uppercase;margin-top:1px}
+  .pills{display:flex;gap:7px}
+  .pill{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-2);border:1px solid var(--border);border-radius:20px;padding:5px 11px;white-space:nowrap}
+  .pill.live{color:var(--pos);border-color:rgba(70,192,138,.32)}
+  .pill.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pos);margin-right:6px;vertical-align:middle;animation:blink 1.8s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .hero{padding:64px 0 30px;max-width:840px}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-3);margin-bottom:20px}
+  h1{font-size:clamp(34px,5vw,58px);font-weight:800;letter-spacing:-.045em;line-height:1.02}
+  h1 em{font-style:normal;color:var(--text-2)}
+  .lede{margin-top:20px;font-size:17px;line-height:1.6;color:var(--text-2);max-width:640px}
+
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:28px 0 6px}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;padding:8px 14px;border-radius:22px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;transition:all .18s}
+  .chip:hover{border-color:var(--border-2);color:var(--text)}
+  .chip.active{background:var(--text);color:#000;border-color:var(--text);font-weight:600}
+  .chip.lowliq{border-style:dashed}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding-bottom:80px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+  .card-h{padding:15px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+  .card-h h3{font-size:13px;font-weight:700;letter-spacing:-.01em}
+  .card-h .tag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3)}
+  .card-b{padding:18px}
+
+  .feat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .feat div{background:var(--surface-2);border-radius:10px;padding:12px}
+  .feat small{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);font-family:'JetBrains Mono',monospace}
+  .feat b{display:block;font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:600;margin-top:5px;letter-spacing:-.01em}
+
+  .regime{display:flex;gap:8px;margin-top:16px}
+  .regime button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all .18s}
+  .regime button:hover{border-color:var(--border-2)}
+  .regime button.active{background:var(--surface-3);color:var(--text);border-color:var(--border-2);box-shadow:inset 0 0 0 1px var(--border-2)}
+  .regime button.active.vol{box-shadow:inset 0 0 0 1px var(--neg);color:var(--neg)}
+  .regime button.active.trend{box-shadow:inset 0 0 0 1px var(--warn);color:var(--warn)}
+
+  /* scatter */
+  .scatter{width:100%;aspect-ratio:1.35;background:var(--surface-2);border-radius:12px;position:relative;overflow:hidden}
+  .axis{position:absolute;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-3)}
+  .pt{position:absolute;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);transition:all .5s;cursor:pointer}
+  .pt.sel{width:16px;height:16px;box-shadow:0 0 0 4px rgba(255,255,255,.12);z-index:5}
+  .pt-label{position:absolute;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-2);transform:translate(-50%,-160%);white-space:nowrap;pointer-events:none}
+  .hull{position:absolute;border-radius:50%;border:1px dashed rgba(255,255,255,.12);transform:translate(-50%,-50%);pointer-events:none}
+  .cluster-tag{position:absolute;bottom:10px;left:12px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3)}
+
+  /* params */
+  .param{margin-bottom:16px}
+  .param:last-child{margin-bottom:0}
+  .param-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .param-top span{font-size:12.5px;color:var(--text-2)}
+  .param-top b{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600}
+  .param-top b .old{color:var(--text-3);font-size:11px;margin-right:7px;text-decoration:line-through}
+  .track{height:7px;background:var(--surface-3);border-radius:4px;position:relative;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,#73737d,#fafafa);border-radius:4px;width:0%;transition:width .9s cubic-bezier(.4,0,.2,1)}
+  .fill.warn{background:linear-gradient(90deg,#8a6a2a,var(--warn))}
+
+  /* backtest */
+  .bt{width:100%;aspect-ratio:2.1;position:relative}
+  .bt-legend{display:flex;gap:18px;margin-bottom:12px;font-family:'JetBrains Mono',monospace;font-size:11px}
+  .bt-legend div{display:flex;align-items:center;gap:7px;color:var(--text-2)}
+  .bt-legend i{width:14px;height:2px;border-radius:2px}
+  .impr{margin-top:14px;padding:13px 16px;background:linear-gradient(180deg,rgba(70,192,138,.08),transparent);border:1px solid rgba(70,192,138,.2);border-radius:11px;display:flex;justify-content:space-between;align-items:center}
+  .impr b{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;color:var(--pos);letter-spacing:-.02em}
+  .impr small{font-size:11px;color:var(--text-2)}
+
+  .controls{padding:16px 18px;border-top:1px solid var(--border);display:flex;gap:10px}
+  .btn{flex:1;border:none;border-radius:24px;padding:12px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter',sans-serif}
+  .btn-primary{background:var(--text);color:#000}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(255,255,255,.12)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+  .spin{width:14px;height:14px;border:2px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  .note{font-size:11px;color:var(--text-3);font-family:'JetBrains Mono',monospace;padding:0 18px 16px}
+
+  footer{border-top:1px solid var(--border);padding:24px 0;color:var(--text-3);font-size:11.5px;font-family:'JetBrains Mono',monospace}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  :focus-visible{outline:2px solid #6b8aff;outline-offset:2px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-12"/></svg></div>
+      <div><b>RouteTune</b><span>SOR parameter ML</span></div>
+    </div>
+    <div class="pills">
+      <span class="pill live">model loaded</span>
+      <span class="pill">10y TCA</span>
+      <span class="pill">GBT + clustering</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Demo · pre-trade parameter optimisation</div>
+    <h1>Execution parameters per instrument, <em>learned from a decade of TCA.</em></h1>
+    <p class="lede">Quod's SOR exposes 470+ parameters. RouteTune learns the right settings per instrument and market regime — and clusters thin-history names onto well-traded peers so even rarely-traded instruments get a sensible starting point.</p>
+    <div class="chips" id="chips"></div>
+    <div class="note" style="padding:0">dashed = low trading history · clustered onto a liquid peer group</div>
+  </section>
+
+  <section class="grid">
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="card">
+        <div class="card-h"><h3 id="instTitle">Instrument</h3><span class="tag" id="instTag"></span></div>
+        <div class="card-b">
+          <div class="feat" id="feat"></div>
+          <div class="regime">
+            <button class="regime-btn active" data-r="calm" onclick="setRegime('calm')">CALM</button>
+            <button class="regime-btn" data-r="vol" onclick="setRegime('vol')">VOLATILE</button>
+            <button class="regime-btn" data-r="trend" onclick="setRegime('trend')">TRENDING</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Instrument clustering</h3><span class="tag">t-SNE · 2D</span></div>
+        <div class="card-b">
+          <div class="scatter" id="scatter">
+            <div class="axis" style="left:10px;top:8px">liquidity →</div>
+            <div class="axis" style="right:10px;bottom:8px;transform:rotate(0)">← volatility</div>
+            <div class="cluster-tag" id="clusterTag"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column">
+      <div class="card-h"><h3>Recommended SOR parameters</h3><span class="tag" id="paramTag">defaults</span></div>
+      <div class="card-b">
+        <div id="params"></div>
+      </div>
+      <div class="card-h" style="border-top:1px solid var(--border)"><h3>Backtest · implementation shortfall</h3><span class="tag">252 sessions</span></div>
+      <div class="card-b">
+        <div class="bt-legend">
+          <div><i style="background:var(--text-3)"></i>VWAP benchmark</div>
+          <div><i style="background:var(--pos)"></i>RouteTune params</div>
+        </div>
+        <div class="bt"><svg width="100%" height="100%" viewBox="0 0 520 250" preserveAspectRatio="none" id="btSvg"></svg></div>
+        <div class="impr">
+          <small>vs. desk defaults, same instrument & regime</small>
+          <b id="imprVal">—</b>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn btn-primary" id="optBtn" onclick="optimise()"><span id="optLabel">Optimise parameters</span></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>RouteTune-ML · concept demo by Sameer M</span>
+  <span>ML param optimisation + instrument clustering · for Quod Financial Data Science</span>
+</div></footer>
+
+<script>
+// instruments: x=liquidity(0-1), y=volatility(0-1), cluster id, low-history flag
+const INST=[
+  {t:'TTE.PA', n:'TotalEnergies', adv:'€312M', vol:'18%', spr:'1.1 bps', sec:'Energy',      hist:'10y', x:.86,y:.42,c:0,low:false},
+  {t:'MC.PA',  n:'LVMH',          adv:'€420M', vol:'22%', spr:'0.9 bps', sec:'Luxury',      hist:'10y', x:.92,y:.50,c:0,low:false},
+  {t:'OR.PA',  n:"L'Oréal",       adv:'€198M', vol:'17%', spr:'1.3 bps', sec:'Consumer',    hist:'10y', x:.78,y:.38,c:0,low:false},
+  {t:'BNP.PA', n:'BNP Paribas',   adv:'€255M', vol:'29%', spr:'1.4 bps', sec:'Banks',       hist:'10y', x:.74,y:.70,c:1,low:false},
+  {t:'GLE.PA', n:'Société Gén.',  adv:'€140M', vol:'34%', spr:'1.9 bps', sec:'Banks',       hist:'10y', x:.62,y:.80,c:1,low:false},
+  {t:'STMPA',  n:'STMicro',       adv:'€175M', vol:'38%', spr:'2.1 bps', sec:'Semis',       hist:'10y', x:.55,y:.86,c:1,low:false},
+  {t:'ALTEN',  n:'Alten',         adv:'€11M',  vol:'25%', spr:'4.2 bps', sec:'IT services', hist:'14mo',x:.30,y:.58,c:2,low:true},
+  {t:'VLA.PA', n:'Valneva',       adv:'€6M',   vol:'47%', spr:'9.8 bps', sec:'Biotech',     hist:'9mo', x:.18,y:.90,c:2,low:true},
+];
+const CL_COLORS=['#fafafa','#9a9aa4','#73737d'];
+const CL_CENTROID=[{x:.85,y:.44},{x:.64,y:.78},{x:.24,y:.66}];
+const CL_NAME=['Mega-cap liquid','Cyclical / high-beta','Thin-liquidity'];
+
+// params per regime delta. base = desk default, rec = model recommendation (calm)
+const PARAMS=[
+  {k:'Aggressivity',     def:35, calm:42, vol:28, trend:58, unit:'/100', warn:false},
+  {k:'Peg offset',       def:50, calm:38, vol:62, trend:30, unit:'/100', warn:false},
+  {k:'Max participation',def:18, calm:14, vol:9,  trend:24, unit:'% ADV', warn:true},
+  {k:'Child slice size', def:45, calm:52, vol:34, trend:60, unit:'/100', warn:false},
+  {k:'Dark allocation',  def:25, calm:30, vol:44, trend:18, unit:'%',    warn:false},
+  {k:'Urgency',          def:40, calm:36, vol:24, trend:70, unit:'/100', warn:false},
+];
+
+let cur=0, regime='calm', optimised=false;
+
+function renderChips(){
+  document.getElementById('chips').innerHTML=INST.map((d,i)=>
+    `<button class="chip ${d.low?'lowliq':''} ${i===0?'active':''}" data-i="${i}" onclick="selectInst(${i})">${d.t}</button>`).join('');
+}
+function renderFeat(){
+  const d=INST[cur];
+  document.getElementById('instTitle').textContent=`${d.t} · ${d.n}`;
+  document.getElementById('instTag').textContent=d.low?'low history → clustered':'native model';
+  document.getElementById('feat').innerHTML=`
+    <div><small>ADV</small><b>${d.adv}</b></div>
+    <div><small>Realised vol</small><b>${d.vol}</b></div>
+    <div><small>Avg spread</small><b>${d.spr}</b></div>
+    <div><small>Sector</small><b style="font-size:13px">${d.sec}</b></div>
+    <div><small>History</small><b>${d.hist}</b></div>
+    <div><small>Cluster</small><b style="font-size:13px">#${d.c}</b></div>`;
+}
+function renderScatter(){
+  const s=document.getElementById('scatter');
+  s.querySelectorAll('.pt,.pt-label,.hull').forEach(e=>e.remove());
+  // cluster hulls
+  CL_CENTROID.forEach((c,i)=>{
+    const h=document.createElement('div');h.className='hull';
+    h.style.left=c.x*100+'%';h.style.top=(100-c.y*100)+'%';
+    h.style.width='150px';h.style.height='150px';
+    s.appendChild(h);
+  });
+  INST.forEach((d,i)=>{
+    const p=document.createElement('div');
+    p.className='pt'+(i===cur?' sel':'');
+    p.style.left=d.x*100+'%';p.style.top=(100-d.y*100)+'%';
+    p.style.background=CL_COLORS[d.c];
+    if(d.low&&i!==cur)p.style.opacity='.6';
+    p.onclick=()=>selectInst(i);
+    s.appendChild(p);
+    if(i===cur){
+      const l=document.createElement('div');l.className='pt-label';
+      l.style.left=d.x*100+'%';l.style.top=(100-d.y*100)+'%';l.textContent=d.t;
+      s.appendChild(l);
+      // draw line to centroid if low-history
+      if(d.low){
+        const ctag=document.getElementById('clusterTag');
+        ctag.innerHTML=`borrowing priors from cluster #${d.c} · <b style="color:var(--text-2)">${CL_NAME[d.c]}</b>`;
+      }else{
+        document.getElementById('clusterTag').innerHTML=`cluster #${d.c} · <b style="color:var(--text-2)">${CL_NAME[d.c]}</b>`;
+      }
+    }
+  });
+}
+function renderParams(showRec){
+  const d=INST[cur];
+  document.getElementById('params').innerHTML=PARAMS.map(p=>{
+    const rec=showRec?p[regime]:p.def;
+    const oldTxt=showRec&&rec!==p.def?`<span class="old">${p.def}</span>`:'';
+    return `<div class="param">
+      <div class="param-top"><span>${p.k}</span><b>${oldTxt}${rec}<span style="color:var(--text-3);font-weight:400;font-size:10px;margin-left:4px">${p.unit}</span></b></div>
+      <div class="track"><div class="fill ${p.warn&&showRec?'warn':''}" data-w="${rec}"></div></div>
+    </div>`;
+  }).join('');
+  // animate widths next tick
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.fill').forEach(f=>{f.style.width=f.dataset.w+'%';});
+  });
+  document.getElementById('paramTag').textContent=showRec?`recommended · ${regime}`:'desk defaults';
+}
+function renderBacktest(improved){
+  const svg=document.getElementById('btSvg');
+  const N=42;
+  let bench='',model='';
+  let bAcc=0,mAcc=0;
+  const seed=cur*7+ (regime==='vol'?3:regime==='trend'?6:0);
+  for(let i=0;i<N;i++){
+    const t=i/(N-1);
+    const noiseB=Math.sin(i*0.9+seed)*8+Math.cos(i*0.4+seed)*5;
+    const noiseM=Math.sin(i*0.9+seed+0.5)*6+Math.cos(i*0.5+seed)*4;
+    const by=120+noiseB+t*4;
+    const gap=improved?(18+Math.sin(i*.3)*4):2;
+    const my=by+gap;  // model lower = better (less shortfall) → drawn lower on svg = higher cost? invert
+    const x=10+t*500;
+    bench+=(i?'L':'M')+x+' '+by+' ';
+    model+=(i?'L':'M')+x+' '+(by-gap)+' ';
+  }
+  svg.innerHTML=`
+    <line x1="10" y1="125" x2="510" y2="125" stroke="rgba(255,255,255,.05)" stroke-width="1"/>
+    <path d="${bench}" fill="none" stroke="#73737d" stroke-width="2" opacity=".8"/>
+    <path d="${model}" fill="none" stroke="#46c08a" stroke-width="2.5" style="filter:drop-shadow(0 0 6px rgba(70,192,138,.4))"/>`;
+}
+
+function selectInst(i){
+  cur=i;regime='calm';optimised=false;
+  document.querySelectorAll('.chip').forEach((c,idx)=>c.classList.toggle('active',idx===i));
+  document.querySelectorAll('.regime-btn').forEach(b=>b.classList.remove('active','vol','trend'));
+  document.querySelector('.regime-btn[data-r="calm"]').classList.add('active');
+  renderFeat();renderScatter();renderParams(false);renderBacktest(false);
+  document.getElementById('imprVal').textContent='—';
+  document.getElementById('optLabel').textContent='Optimise parameters';
+}
+function setRegime(r){
+  regime=r;
+  document.querySelectorAll('.regime-btn').forEach(b=>{
+    b.classList.toggle('active',b.dataset.r===r);
+    b.classList.remove('vol','trend');
+    if(b.dataset.r===r&&r==='vol')b.classList.add('vol');
+    if(b.dataset.r===r&&r==='trend')b.classList.add('trend');
+  });
+  if(optimised){renderParams(true);renderBacktest(true);computeImpr();}
+}
+function computeImpr(){
+  const base={calm:3.1,vol:5.4,trend:4.2}[regime];
+  const d=INST[cur];
+  const mult=d.low?0.7:1;
+  document.getElementById('imprVal').textContent='−'+(base*mult).toFixed(1)+' bps';
+}
+
+function optimise(){
+  const btn=document.getElementById('optBtn');
+  btn.disabled=true;document.getElementById('optLabel').innerHTML='<span class="spin"></span>';
+  setTimeout(()=>{
+    optimised=true;
+    renderParams(true);renderBacktest(true);computeImpr();
+    btn.disabled=false;document.getElementById('optLabel').textContent='Re-optimise';
+  },950);
+}
+
+renderChips();selectInst(0);
+</script>
+</body>
+</html>
